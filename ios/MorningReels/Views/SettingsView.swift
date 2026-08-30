@@ -26,7 +26,7 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.clear)
 
-                Section("Backend Server") {
+                Section {
                     TextField("http://192.168.1.23:8787", text: $urlText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -40,6 +40,8 @@ struct SettingsView: View {
                     }
 
                     connectionRow
+                } header: {
+                    Text("Backend Server")
                 } footer: {
                     Text("Your phone and the computer running the backend must be on the same WiFi network.")
                 }
