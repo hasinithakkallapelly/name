@@ -84,6 +84,8 @@ project Xcode won't open cleanly, so create it fresh):
 1. Open Xcode → **File → New → Project → iOS → App**.
    - Product Name: `MorningReels`
    - Interface: SwiftUI, Language: Swift
+   - Set the Minimum Deployments target to **iOS 17** (the feed uses
+     `scrollTargetBehavior`/`scrollPosition`, which need it)
 2. Delete the placeholder `ContentView.swift` and `MorningReelsApp.swift`
    Xcode generated.
 3. Drag the whole `ios/MorningReels` folder from this repo into the

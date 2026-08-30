@@ -17,5 +17,6 @@ struct ContentView: View {
                 .tabItem { Label("Settings", systemImage: "gear") }
                 .tag(2)
         }
+        .tint(.sunrise)
     }
 }

@@ -7,60 +7,104 @@ struct MorningFeedView: View {
     @State private var flatReels: [Reel] = []
     @State private var isLoading = true
     @State private var loadError: String?
+    @State private var currentIndex: Int? = 0
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Color.black.ignoresSafeArea()
+        ZStack {
+            Color.black.ignoresSafeArea()
 
-                if isLoading {
-                    ProgressView("Loading your reels…")
-                        .tint(.white)
-                        .foregroundStyle(.white)
-                } else if let loadError {
-                    errorState(loadError)
-                } else if flatReels.isEmpty {
-                    emptyState
-                } else {
-                    ScrollView(.vertical) {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(flatReels.enumerated()), id: \.offset) { index, reel in
-                                if let url = ReelsAPI.shared.videoURL(for: reel) {
-                                    VideoPlayerView(url: url)
-                                        .containerRelativeFrame([.horizontal, .vertical])
-                                        .overlay(alignment: .topLeading) {
-                                            setBadge(for: index).padding()
-                                        }
-                                }
-                            }
-                        }
-                        .scrollTargetLayout()
-                    }
-                    .scrollTargetBehavior(.paging)
-                    .ignoresSafeArea()
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        Task { await load() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
+            if isLoading {
+                ProgressView("Loading your reels…")
                     .tint(.white)
-                }
+                    .foregroundStyle(.white)
+            } else if let loadError {
+                errorState(loadError)
+            } else if flatReels.isEmpty {
+                emptyState
+            } else {
+                feed
+                topOverlay
             }
         }
         .task { await load() }
     }
 
-    private func setBadge(for flatIndex: Int) -> some View {
-        let setNumber = setIndex(forFlatIndex: flatIndex) + 1
-        return Text("Set \(setNumber) of \(sets.count)")
+    private var feed: some View {
+        ScrollView(.vertical) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(flatReels.enumerated()), id: \.offset) { index, reel in
+                    if let url = ReelsAPI.shared.videoURL(for: reel) {
+                        VideoPlayerView(url: url)
+                            .containerRelativeFrame([.horizontal, .vertical])
+                            .overlay(alignment: .bottom) { captionOverlay(for: reel) }
+                            .id(index)
+                    }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $currentIndex)
+        .onChange(of: currentIndex) { _, _ in Haptic.light() }
+        .ignoresSafeArea()
+    }
+
+    private var topOverlay: some View {
+        VStack {
+            HStack(spacing: 4) {
+                ForEach(sets.indices, id: \.self) { setIdx in
+                    Capsule()
+                        .fill(setIdx == setIndex(forFlatIndex: currentIndex ?? 0) ? Color.white : Color.white.opacity(0.3))
+                        .frame(height: 3)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.top, 8)
+
+            HStack {
+                Text("Set \(setIndex(forFlatIndex: currentIndex ?? 0) + 1) of \(sets.count)")
+                    .font(.caption).bold()
+                    .foregroundStyle(.white)
+                Spacer()
+                Button {
+                    Task { await load() }
+                } label: {
+                    Image(systemName: "arrow.clockwise.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+            }
+            .padding(.horizontal)
+
+            Spacer()
+        }
+    }
+
+    private func captionOverlay(for reel: Reel) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Spacer()
+            HStack(spacing: 6) {
+                Image(systemName: ReelSource.icon(for: reel.source))
+                Text(ReelSource.label(for: reel.source))
+            }
             .font(.caption).bold()
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(.black.opacity(0.5), in: Capsule())
-            .foregroundStyle(.white)
+            .foregroundStyle(ReelSource.color(for: reel.source))
+
+            if let title = reel.title {
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.65)],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
     }
 
     private func setIndex(forFlatIndex flatIndex: Int) -> Int {
@@ -101,6 +145,7 @@ struct MorningFeedView: View {
         do {
             sets = try await ReelsAPI.shared.fetchMorningSets()
             flatReels = sets.flatMap { $0 }
+            currentIndex = 0
         } catch {
             loadError = error.localizedDescription
         }
